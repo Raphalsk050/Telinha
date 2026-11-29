@@ -140,7 +140,7 @@ async fn engine_stream_is_received_and_decoded_here() {
     let exe = resolve_engine().expect("the engine is built");
     let targets = list_targets(&exe).await.unwrap();
     let monitor = targets.monitors.first().and_then(|monitor| monitor.get("handle")).and_then(Value::as_u64).expect("a monitor");
-    let request = ShareRequest { kind: TargetKind::Monitor, handle: Some(monitor), index: None, audio: ShareAudio::None, fps: None, multi: true, relay: None, ports: stream_ports() };
+    let request = ShareRequest { kind: TargetKind::Monitor, handle: Some(monitor), index: None, audio: ShareAudio::None, fps: None, cpu_encoder: false, multi: true, relay: None, ports: stream_ports() };
     let (engine, mut events) = EngineSession::start(&exe, &build_share_args(&request).unwrap()).unwrap();
 
     let factory = PeerConnectionFactory::default();
@@ -305,7 +305,7 @@ async fn own_screen_shows_inside_the_window() {
     let exe = resolve_engine().expect("the engine is built");
     let targets = list_targets(&exe).await.unwrap();
     let handle = targets.monitors.first().and_then(|monitor| monitor.get("handle")).and_then(Value::as_u64).expect("a monitor");
-    hub.go_live(ShareChoice { kind: TargetKind::Monitor, handle, name: "Tela".into(), audio: ShareAudio::None, fps: None }).unwrap();
+    hub.go_live(ShareChoice { kind: TargetKind::Monitor, handle, name: "Tela".into(), audio: ShareAudio::None, fps: None, cpu_encoder: false }).unwrap();
 
     let deadline = tokio::time::sleep(Duration::from_secs(40));
     tokio::pin!(deadline);
@@ -404,7 +404,7 @@ async fn screen_watched_inside_the_window() {
     let exe = resolve_engine().expect("the engine is built");
     let targets = list_targets(&exe).await.unwrap();
     let handle = targets.monitors.first().and_then(|monitor| monitor.get("handle")).and_then(Value::as_u64).expect("a monitor");
-    sharer.go_live(ShareChoice { kind: TargetKind::Monitor, handle, name: "Tela".into(), audio: ShareAudio::None, fps: None }).unwrap();
+    sharer.go_live(ShareChoice { kind: TargetKind::Monitor, handle, name: "Tela".into(), audio: ShareAudio::None, fps: None, cpu_encoder: false }).unwrap();
     let sharer_id = sharer.instance_id().to_owned();
     let mut asked = false;
     for _ in 0..200 {

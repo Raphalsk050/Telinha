@@ -85,6 +85,8 @@ struct MachineCommand {
     std::uint8_t prefer = 0;
     std::uint32_t keyframe_ms = 0;
     bool normal_latency = false;
+    // encoder: 0 keeps the one in use, 1 the video card when there is one, 2 the processor.
+    std::uint8_t encoder = 0;
     std::uint32_t pid = 0;
     std::uint32_t volume = 0;
     char scope[16] = {};

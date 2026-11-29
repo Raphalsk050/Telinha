@@ -99,6 +99,8 @@ pub struct ShareRequest {
     pub index: Option<u32>,
     pub audio: ShareAudio,
     pub fps: Option<u32>,
+    /// Encode on the processor and leave the video card alone.
+    pub cpu_encoder: bool,
     /// One sender for many viewers, as in a call.
     pub multi: bool,
     pub relay: Option<Relay>,
@@ -149,6 +151,9 @@ pub fn build_share_args(request: &ShareRequest) -> Result<Vec<String>, String> {
     }
     if let Some(fps) = request.fps {
         args.extend(["--fps".to_owned(), fps.to_string()]);
+    }
+    if request.cpu_encoder {
+        args.extend(["--encoder".to_owned(), "cpu".to_owned()]);
     }
     if let Some(relay) = &request.relay {
         for url in relay.urls.iter().filter(|url| url.starts_with("turn")) {
@@ -385,7 +390,7 @@ mod tests {
     const PORTS: [&str; 4] = ["--port-min", "51200", "--port-max", "51219"];
 
     fn request(kind: TargetKind, handle: Option<u64>, index: Option<u32>, audio: ShareAudio) -> ShareRequest {
-        ShareRequest { kind, handle, index, audio, fps: None, multi: false, relay: None, ports: WINDOW }
+        ShareRequest { kind, handle, index, audio, fps: None, cpu_encoder: false, multi: false, relay: None, ports: WINDOW }
     }
 
     fn expect(args: &[&str]) -> Vec<String> {
@@ -394,6 +399,12 @@ mod tests {
 
     fn expect_share(args: &[&str]) -> Vec<String> {
         args.iter().chain(["--max-bitrate", "100000"].iter()).chain(PORTS.iter()).map(|arg| (*arg).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_share_on_the_processor_asks_the_engine_for_it() {
+        let request = ShareRequest { cpu_encoder: true, ..request(TargetKind::Monitor, Some(7), None, ShareAudio::None) };
+        assert_eq!(build_share_args(&request).unwrap(), expect_share(&["send", "--json", "--monitor-handle", "7", "--audio", "none", "--encoder", "cpu"]));
     }
 
     #[test]

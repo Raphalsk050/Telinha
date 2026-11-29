@@ -175,6 +175,7 @@ private:
     std::uint8_t prefer_ = 0;
     std::uint32_t keyframe_ms_ = 0;
     bool low_latency_ = true;
+    bool cpu_encoder_ = false;
     // What the network allows now, after the limit of the person.
     std::uint32_t network_bitrate_bps_ = 0;
     // A sharp share sends fewer frames when the network is short; zero is every frame.

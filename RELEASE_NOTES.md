@@ -1,7 +1,7 @@
 # Telinha release notes
 ## Features
 
-None.
+1. Screen shares can be encoded on the processor instead of the video card, so a game keeps the whole card. Pick "Processador" under "Codificador" when starting a share or in "Qualidade e som"; it can be switched while live.
 
 ## Improvements
 
@@ -9,4 +9,4 @@ None.
 
 ## Fixes
 
-1. Keyboard shortcuts record and work while Telinha is the window in front. Windows does not send the global keyboard hook the keys of the app's own window, so the window now listens to its own keys as well.
+None.

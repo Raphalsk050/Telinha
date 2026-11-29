@@ -533,6 +533,9 @@ fn the_window_draws() {
         let fixed = Quality { mode: RateMode::Fixed, image: 85, bitrate: 4, ..quality };
         scene.app.stream_settings_for_test(Some(Shared { quality: fixed, ..Shared::default() }));
         shoot(&mut scene, "stream-settings-fixed");
+        let cpu = Quality { preset: Preset::Games, cpu_encoder: true, ..Quality::default() };
+        scene.app.stream_settings_for_test(Some(Shared { quality: cpu, ..Shared::default() }));
+        shoot(&mut scene, "stream-settings-cpu");
         scene.app.stream_settings_for_test(None);
     }
     {

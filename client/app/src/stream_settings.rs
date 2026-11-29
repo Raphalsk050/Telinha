@@ -105,11 +105,13 @@ pub struct Quality {
     pub prefer: Prefer,
     pub keyframe: usize,
     pub low_latency: bool,
+    /// Encode on the processor and leave the video card alone, whatever the preset.
+    pub cpu_encoder: bool,
 }
 
 impl Default for Quality {
     fn default() -> Self {
-        Self { preset: Preset::Auto, resolution: 0, fps: 0, bitrate: 0, typed_kbps: 12_000, mode: RateMode::Auto, image: 70, prefer: Prefer::Balanced, keyframe: 0, low_latency: true }
+        Self { preset: Preset::Auto, resolution: 0, fps: 0, bitrate: 0, typed_kbps: 12_000, mode: RateMode::Auto, image: 70, prefer: Prefer::Balanced, keyframe: 0, low_latency: true, cpu_encoder: false }
     }
 }
 
@@ -174,6 +176,7 @@ impl Quality {
         });
         command["keyframe_ms"] = json!(encoding.keyframe_ms);
         command["latency"] = json!(if encoding.low_latency { "low" } else { "normal" });
+        command["encoder"] = json!(if self.cpu_encoder { "cpu" } else { "auto" });
         command
     }
 
@@ -190,6 +193,7 @@ impl Quality {
         json!({
             "preset": preset, "resolution": self.resolution, "fps": self.fps, "bitrate": self.bitrate, "typedKbps": self.typed_kbps,
             "mode": self.mode as u8, "image": self.image, "prefer": self.prefer as u8, "keyframe": self.keyframe, "lowLatency": self.low_latency,
+            "cpuEncoder": self.cpu_encoder,
         })
     }
 
@@ -222,6 +226,7 @@ impl Quality {
             },
             keyframe: index("keyframe").unwrap_or(0).min(KEYFRAMES.len() - 1),
             low_latency: value.get("lowLatency").and_then(Value::as_bool).unwrap_or(true),
+            cpu_encoder: value.get("cpuEncoder").and_then(Value::as_bool).unwrap_or(false),
         }
     }
 }
@@ -340,7 +345,29 @@ pub(crate) fn quality_section(ui: &mut Ui, palette: &Palette, quality: &mut Qual
     }
     let (note, warning) = cost_note(quality, watching, network_kbps);
     ui.add(egui::Label::new(RichText::new(note).color(if warning { palette.yellow } else { palette.muted }).size(12.5)).wrap());
+    encoder_field(ui, palette, quality);
     ui.spacing_mut().item_spacing = spacing;
+}
+
+/// Where the picture is compressed: the video card, or the processor to leave the card to a game.
+fn encoder_field(ui: &mut Ui, palette: &Palette, quality: &mut Quality) {
+    ui.add_space(8.0);
+    ui.label(RichText::new("Codificador").color(palette.muted).size(12.0));
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
+        if segment(ui, palette, "Placa de vídeo", !quality.cpu_encoder, true) {
+            quality.cpu_encoder = false;
+        }
+        if segment(ui, palette, "Processador", quality.cpu_encoder, true) {
+            quality.cpu_encoder = true;
+        }
+    });
+    let hint = if quality.cpu_encoder {
+        "A placa de vídeo fica livre para o jogo. O processador trabalha mais e, em resolução alta, pode perder quadros."
+    } else {
+        "Mais leve para o computador. Num jogo pesado, a transmissão disputa a placa de vídeo com ele."
+    };
+    ui.add(egui::Label::new(RichText::new(hint).color(palette.muted).size(12.5)).wrap());
 }
 
 /// Every choice of "Personalizada": the limits, the way of compressing, what gives way when the
@@ -489,7 +516,12 @@ pub fn describe(event: &Value) -> Option<String> {
                 "smooth" => ", mantém a fluidez",
                 _ => "",
             };
-            Some(format!("Qualidade aplicada: {}×{}, {fps}, {bitrate}{mode}{prefer}.", number("width"), number("height")))
+            let encoder = match text("encoder") {
+                "software" => ", no processador",
+                "" => "",
+                _ => ", na placa de vídeo",
+            };
+            Some(format!("Qualidade aplicada: {}×{}, {fps}, {bitrate}{mode}{prefer}{encoder}.", number("width"), number("height")))
         }
         "audio" if !text("message").is_empty() => Some(format!("Som: {}.", text("message"))),
         "audio" => {
@@ -624,6 +656,17 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn the_processor_encoder_holds_for_every_preset_and_is_kept() {
+        assert_eq!(Quality::default().command()["encoder"].as_str(), Some("auto"));
+        let cpu = Quality { preset: Preset::Games, cpu_encoder: true, ..Quality::default() };
+        assert_eq!(cpu.command()["encoder"].as_str(), Some("cpu"));
+        assert_eq!(Quality::from_json(&cpu.to_json()), cpu);
+        assert!(!Quality::from_json(&json!({ "preset": "games" })).cpu_encoder);
+        let event = json!({ "event": "quality", "width": 1920, "height": 1080, "encoder": "software" });
+        assert!(describe(&event).unwrap().ends_with(", no processador."));
+    }
 
     #[test]
     fn each_choice_of_quality_asks_the_engine_for_its_limits() {

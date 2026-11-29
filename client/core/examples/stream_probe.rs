@@ -45,7 +45,7 @@ async fn main() {
                 let peers = hub.peers(&space_id);
                 if !peers.is_empty() && !shared {
                     shared = true;
-                    let choice = ShareChoice { kind: TargetKind::Monitor, handle: monitor, name: "Monitor".into(), audio: ShareAudio::None, fps: None };
+                    let choice = ShareChoice { kind: TargetKind::Monitor, handle: monitor, name: "Monitor".into(), audio: ShareAudio::None, fps: None, cpu_encoder: false };
                     say(json!({ "event": "go-live", "result": hub.go_live(choice).err() }));
                 }
                 for peer in peers.iter().filter(|peer| peer.voice.as_ref().is_some_and(|voice| voice.room_id == room && voice.live)) {

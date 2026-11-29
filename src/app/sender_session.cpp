@@ -304,8 +304,18 @@ Outcome SenderSession::open_encoder(const capture::CaptureSourceInfo& info)
         return fail(Status::InvalidArgument, "open_encoder: configuracao invalida");
     }
 
+    if (cpu_encoder_) {
+        config.backend = encode::VideoEncoderBackend::Software;
+    }
     Result<std::unique_ptr<encode::VideoEncoder>> created =
         encode::create_video_encoder(config, info.native_device);
+    if (!created.ok() && cpu_encoder_) {
+        // Better a share on the video card than no share at all.
+        TL_LOG_WARN("emissor: encoder no processador recusado (%s), voltando ao automatico",
+                    created.error().context);
+        config.backend = encode::VideoEncoderBackend::Automatic;
+        created = encode::create_video_encoder(config, info.native_device);
+    }
     if (!created.ok()) {
         return Outcome{created.error()};
     }
@@ -578,6 +588,7 @@ Outcome SenderSession::initialize(const SenderOptions& options)
 {
     options_ = options;
     multi_ = options.multi_peer;
+    cpu_encoder_ = options.cpu_encoder;
 
     for (std::uint32_t index = 0; index < options_.network.ice_server_count; ++index) {
         ice_servers_[index] = to_ice_server(options_.network.ice_servers[index]);
@@ -688,6 +699,10 @@ Outcome SenderSession::apply_quality(const MachineCommand& command)
                   command.max_height != max_height_ || command.rate_mode != rate_mode_ ||
                   qp != quality_qp_ || command.keyframe_ms != keyframe_ms_ ||
                   command.normal_latency == low_latency_;
+    if (command.encoder != 0 && (command.encoder == 2) != cpu_encoder_) {
+        cpu_encoder_ = command.encoder == 2;
+        reopen = true;
+    }
     if (command.prefer != prefer_) {
         adaptive_fps_millihertz_ = 0;
         wanted_height_ = 0;
@@ -925,6 +940,7 @@ void SenderSession::handle_command(const MachineCommand& command)
                                                        : "balanced")
             .integer("keyframe_ms", keyframe_ms_)
             .text("latency", low_latency_ ? "low" : "normal")
+            .text("encoder", to_string(encoder_info.backend))
             .integer("width", encoder_info.width)
             .integer("height", encoder_info.height);
         return;

@@ -35,6 +35,8 @@ pub struct ShareChoice {
     pub name: String,
     pub audio: ShareAudio,
     pub fps: Option<u32>,
+    /// Encode on the processor and leave the video card alone.
+    pub cpu_encoder: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -259,6 +261,7 @@ impl Hub {
             index: None,
             audio,
             fps: choice.fps,
+            cpu_encoder: choice.cpu_encoder,
             multi: true,
             relay: inner.servers.get(&voice.space_id).and_then(|server| server.relay),
             ports: stream_ports(),

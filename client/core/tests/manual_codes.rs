@@ -62,7 +62,7 @@ async fn two_people_meet_with_codes_and_end_up_as_contacts() {
 
     let targets = sharer.share_targets().await.expect("the engine lists what it can share");
     let monitor = targets.monitors.first().and_then(|monitor| monitor.get("handle")).and_then(Value::as_u64).expect("a monitor");
-    let choice = ShareChoice { kind: TargetKind::Monitor, handle: monitor, name: "Tela".into(), audio: ShareAudio::None, fps: None };
+    let choice = ShareChoice { kind: TargetKind::Monitor, handle: monitor, name: "Tela".into(), audio: ShareAudio::None, fps: None, cpu_encoder: false };
     sharer.start_manual(ManualRole::Share, Some(choice), "Quem assiste").unwrap();
     assert_eq!(sharer.manual_role(), Some(ManualRole::Share));
     assert!(sharer.start_manual(ManualRole::Watch, None, "x").is_err(), "one connection with codes at a time");

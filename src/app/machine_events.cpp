@@ -545,6 +545,9 @@ bool parse_machine_command(const char* line, MachineCommand& out, Span<char> scr
         out.keyframe_ms = read_limit(line, "keyframe_ms");
         out.normal_latency =
             read_text(line, "latency", word, sizeof(word)) && std::strcmp(word, "normal") == 0;
+        if (read_text(line, "encoder", word, sizeof(word))) {
+            out.encoder = std::strcmp(word, "cpu") == 0 ? 2 : 1;
+        }
         return true;
     }
 

@@ -78,6 +78,8 @@ struct SenderOptions {
     std::uint32_t tile_size = 16;
     bool include_cursor = true;
     bool intra_refresh = true;
+    // Encodes on the processor (Media Foundation software) and leaves the video card alone.
+    bool cpu_encoder = false;
 
     AudioScope audio_scope = AudioScope::System;
     std::uint32_t audio_process_id = 0;

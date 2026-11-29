@@ -48,6 +48,7 @@ impl Hub {
                     index: None,
                     audio,
                     fps: choice.fps,
+                    cpu_encoder: choice.cpu_encoder,
                     multi: false,
                     relay: None,
                     ports: stream_ports(),

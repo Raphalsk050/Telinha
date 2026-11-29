@@ -465,6 +465,7 @@ impl TelinhaApp {
             name: choice.name.clone(),
             audio: share_audio(audio, choice.pid, inputs.get(device).map(|(id, _)| id.as_str())),
             fps: None,
+            cpu_encoder: picker.quality.cpu_encoder,
         };
         self.room.audio_inputs = inputs;
         if picker.manual {

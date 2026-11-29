@@ -117,6 +117,7 @@ void print_usage() noexcept
         "  --bitrate N            alvo em kbps, padrao 8000\n"
         "  --max-bitrate N        teto em kbps, padrao 40000\n"
         "  --min-bitrate N        piso em kbps, padrao 500\n"
+        "  --encoder auto|cpu     auto usa a placa de video, cpu codifica no processador\n"
         "\n"
         "Audio (send):\n"
         "  --audio system         audio de todo o sistema, padrao\n"
@@ -297,6 +298,15 @@ Outcome parse_command_line(int argc, const char* const* argv, AppOptions& out, c
                 return fail(Status::InvalidArgument, "parse_command_line");
             }
             out.sender.framerate_millihertz = number * 1000u;
+        } else if (equals(argument, "--encoder")) {
+            if (equals(value, "cpu")) {
+                out.sender.cpu_encoder = true;
+            } else if (equals(value, "auto")) {
+                out.sender.cpu_encoder = false;
+            } else {
+                set_error(error, error_capacity, "encoder invalido: %s", value);
+                return fail(Status::InvalidArgument, "parse_command_line");
+            }
         } else if (equals(argument, "--bitrate")) {
             if (!parse_u32(value, number) || number == 0) {
                 set_error(error, error_capacity, "bitrate invalido: %s", value);

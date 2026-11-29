@@ -45,6 +45,14 @@ fn unpack_engine() -> Option<PathBuf> {
     None
 }
 
+/// True for an engine some Telinha unpacked, of this version or another.
+fn is_unpacked_engine(path: &Path) -> bool {
+    let Some(base) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) else { return false };
+    let folder = base.join("Telinha").join("engine");
+    let lower = |path: &Path| path.to_string_lossy().to_lowercase().replace('/', "\\");
+    lower(path).starts_with(&lower(&folder))
+}
+
 /// Makes sure only one Telinha runs per data folder. A second one would show up to everyone as
 /// the same person twice. When another is already open, its window is brought to the front.
 #[cfg(windows)]
@@ -122,7 +130,10 @@ fn main() -> eframe::Result {
     if !only_instance(&data_dir) {
         return Ok(());
     }
-    if std::env::var_os("TELINHA_EXE").is_none() {
+    // After a self-update the new program is started by the old one and inherits its
+    // TELINHA_EXE, which points at the old engine; only a path set by hand elsewhere wins.
+    let chosen = std::env::var_os("TELINHA_EXE").map(PathBuf::from).filter(|path| !is_unpacked_engine(path));
+    if chosen.is_none() {
         if let Some(engine) = unpack_engine() {
             // SAFETY: nothing else runs yet, so no other thread reads the environment.
             unsafe { std::env::set_var("TELINHA_EXE", engine) };

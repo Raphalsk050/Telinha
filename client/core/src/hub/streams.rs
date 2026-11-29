@@ -305,7 +305,8 @@ impl Hub {
 
     /// Lines of the engine worth keeping in the app's log.
     pub(super) fn engine_log(&self, source: &str, line: &str) {
-        if line.contains("falha fatal") || line.contains("[error]") {
+        // "telinha: ..." is what the engine says before it gives up, as on an argument it refuses.
+        if line.contains("falha fatal") || line.contains("[error]") || line.starts_with("telinha:") {
             self.log.error(&format!("telinha.exe ({source}): {line}"));
         }
     }
@@ -403,7 +404,8 @@ impl Hub {
         self.set_live(None);
         if !stopped && (code.is_some_and(|code| code != 0) || outgoing.error.is_some()) {
             let error = outgoing.error.as_ref().map_or_else(String::new, |error| format!(" {error}"));
-            self.log.error(&format!("a transmissao parou sozinha, codigo {code:?}{error}"));
+            let code = code.map_or_else(|| "?".to_owned(), |code| code.to_string());
+            self.log.error(&format!("a transmissao parou sozinha, codigo {code}{error}"));
         }
         self.emit(HubEvent::OutgoingEnded { code, stopped, error: outgoing.error });
         self.streams_changed();

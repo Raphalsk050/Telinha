@@ -1,12 +1,12 @@
 # Telinha release notes
 ## Features
 
-1. Screen shares can be encoded on the processor instead of the video card, so a game keeps the whole card. Pick "Processador" under "Codificador" when starting a share or in "Qualidade e som"; it can be switched while live.
+None.
 
 ## Improvements
 
-None.
+1. When the capture engine refuses to start, the reason it gives is now kept in the app's log.
 
 ## Fixes
 
-None.
+1. After updating itself, Telinha kept running the capture engine of the previous version, so a share encoded on the processor stopped at once with code 1. The updated app now always uses its own engine.

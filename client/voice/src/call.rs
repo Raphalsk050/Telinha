@@ -30,6 +30,7 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
 use crate::audio::{AudioIo, FRAME, Level, Mixer, Processing, RATE, level_of};
+use crate::own_echo::OwnEcho;
 use crate::video::{FrameStore, Waker, watch_track};
 
 /// The videos that arrive, one store for each person, shared with the window.
@@ -174,6 +175,9 @@ pub struct CallStats {
     pub stretch: Option<f64>,
     /// The worst delay of the voice buffer, in milliseconds.
     pub buffer: Option<f64>,
+    /// The longest delay, in milliseconds, at which this person's own voice is coming back
+    /// through someone's microphone and being taken out.
+    pub own_echo: Option<u32>,
 }
 
 /// The running counts of one connection, to tell what changed since the last reading.
@@ -422,6 +426,7 @@ impl Call {
             events,
             commands: commands.clone(),
             mixer: Arc::clone(&mixer),
+            own_echo: Arc::new(OwnEcho::new()),
             mic_on: Arc::clone(&mic),
             peers: HashMap::new(),
             participants: Vec::new(),
@@ -506,6 +511,7 @@ struct Actor {
     events: mpsc::UnboundedSender<CallEvent>,
     commands: mpsc::UnboundedSender<Command>,
     mixer: Arc<Mixer>,
+    own_echo: Arc<OwnEcho>,
     mic_on: Arc<AtomicBool>,
     peers: HashMap<String, Peer>,
     participants: Vec<Participant>,
@@ -532,7 +538,15 @@ impl Actor {
         let (captured, mut frames) = mpsc::unbounded_channel::<Vec<i16>>();
         let (problems, mut problem_lines) = mpsc::unbounded_channel::<String>();
         let audio = match self.sound {
-            Sound::Devices => Some(AudioIo::start(processing, Arc::clone(&self.mixer), Arc::clone(&self.mic_on), Arc::clone(&level), captured, problems)),
+            Sound::Devices => Some(AudioIo::start(
+                processing,
+                Arc::clone(&self.mixer),
+                Arc::clone(&self.own_echo),
+                Arc::clone(&self.mic_on),
+                Arc::clone(&level),
+                captured,
+                problems,
+            )),
             Sound::Tone => {
                 tokio::spawn(tone(captured, Arc::clone(&self.mic_on)));
                 None
@@ -623,6 +637,7 @@ impl Actor {
             concealment: worst(readings.iter().filter_map(|reading| reading.concealment).collect()),
             stretch: worst(readings.iter().filter_map(|reading| reading.stretch).collect()),
             buffer: worst(readings.iter().filter_map(|reading| reading.buffer).collect()),
+            own_echo: self.peers.keys().filter_map(|id| self.own_echo.delay_of(id)).max(),
         };
         self.emit(CallEvent::Stats(summary));
         self.collect_stream_stats().await;
@@ -844,6 +859,7 @@ impl Actor {
     /// Plays what arrives on a track through the mixer, and measures how loud it is.
     fn play(&self, id: &str, serial: u64, track: RtcAudioTrack) {
         let mixer = Arc::clone(&self.mixer);
+        let own_echo = Arc::clone(&self.own_echo);
         let commands = self.commands.clone();
         let id = id.to_owned();
         tokio::spawn(async move {
@@ -851,8 +867,12 @@ impl Actor {
             let mut pieces = 0u32;
             let mut loudest = 0.0f32;
             while let Some(frame) = stream.next().await {
-                mixer.push(&id, &frame.data);
-                loudest = loudest.max(level_of(&frame.data));
+                // Their microphone may be in the same room and carry this person's voice back.
+                // The level is read after, so an echo does not light their ring.
+                let mut piece = frame.data.to_vec();
+                own_echo.clean(&id, &mut piece);
+                mixer.push(&id, &piece);
+                loudest = loudest.max(level_of(&piece));
                 pieces += 1;
                 if pieces == 10 {
                     if commands.send(Command::Voice { id: id.clone(), level: loudest }).is_err() {
@@ -919,6 +939,7 @@ impl Actor {
             }
         }
         self.mixer.remove(id);
+        self.own_echo.forget(id);
         if let Some(watcher) = self.watchers.remove(id) {
             watcher.abort();
         }

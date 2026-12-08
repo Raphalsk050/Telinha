@@ -9,6 +9,8 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use libwebrtc::native::apm::AudioProcessingModule;
 use tokio::sync::mpsc;
 
+use crate::own_echo::OwnEcho;
+
 pub const RATE: u32 = 48_000;
 /// Samples in 10 ms.
 pub const FRAME: usize = 480;
@@ -471,9 +473,11 @@ pub struct AudioIo {
 impl AudioIo {
     /// Opens the default microphone and speakers. Each cleaned piece of 10 ms of the microphone
     /// goes to `captured`. A sentence about what could not be opened goes to `problems`.
+    #[allow(clippy::too_many_arguments)]
     pub fn start(
         processing: Arc<Processing>,
         mixer: Arc<Mixer>,
+        own_echo: Arc<OwnEcho>,
         mic_on: Arc<AtomicBool>,
         mic_level: Arc<Level>,
         captured: mpsc::UnboundedSender<Vec<i16>>,
@@ -490,7 +494,7 @@ impl AudioIo {
                 if let Err(error) = &output {
                     let _ = problems.send(format!("não consegui abrir a saída de som: {error}"));
                 }
-                let input = open_input(&host, processing, mixer, mic_on, mic_level, captured);
+                let input = open_input(&host, processing, mixer, own_echo, mic_on, mic_level, captured);
                 if let Err(error) = &input {
                     let _ = problems.send(format!("não consegui abrir o microfone: {error}"));
                 }
@@ -575,6 +579,7 @@ fn open_input(
     host: &cpal::Host,
     processing: Arc<Processing>,
     mixer: Arc<Mixer>,
+    own_echo: Arc<OwnEcho>,
     mic_on: Arc<AtomicBool>,
     mic_level: Arc<Level>,
     captured: mpsc::UnboundedSender<Vec<i16>>,
@@ -612,6 +617,9 @@ fn open_input(
             // settings measures, before the cleaning changes its level.
             let open = gate.feed(decibels(level_of(&frame)), 10.0) && key_gate();
             processing.capture(&mut frame);
+            // How loud this person was, kept to take their voice out of what comes back from
+            // someone in the same room; muted too, as they may be talking to that person.
+            own_echo.heard(&frame);
             if mic_on.load(Ordering::Relaxed) {
                 // Closed, the piece goes out as silence; the change fades over the 10 ms so it
                 // makes no click.

@@ -545,6 +545,7 @@ impl TelinhaApp {
             ("Voz reconstruída", finite(percent(stats.concealment), 1, " %")),
             ("Voz esticada", finite(percent(stats.stretch), 1, " %")),
             ("Buffer da voz", finite(stats.buffer, 0, " ms")),
+            ("Retorno da sua voz", stats.own_echo.map_or_else(|| "nenhum".to_owned(), |delay| format!("removendo, {delay} ms"))),
             ("Microfone", if voice.mic { "ligado" } else { "mudo" }.to_owned()),
             ("Câmera", if self.camera_on() { "ligada" } else { "desligada" }.to_owned()),
         ];

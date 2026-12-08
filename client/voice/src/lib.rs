@@ -5,6 +5,7 @@ pub mod audio;
 pub mod call;
 pub mod camera;
 pub mod filelink;
+pub mod own_echo;
 pub mod soundboard;
 pub mod tones;
 pub mod video;

@@ -142,6 +142,19 @@ void report_invalid_parameter(const wchar_t*, const wchar_t*, const wchar_t*, un
     report_abnormal_end("parametro invalido na biblioteca C");
 }
 
+// Sem janela visivel, o Windows 11 pode por o processo em modo de economia (EcoQoS, nucleos
+// lentos) e ignora o timeBeginPeriod(1), e os timers voltam a 15,6 ms. Pede para ficar fora dos
+// dois.
+void keep_pace_in_background() noexcept
+{
+    PROCESS_POWER_THROTTLING_STATE state{};
+    state.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+    state.ControlMask =
+        PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+    state.StateMask = 0;
+    SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof(state));
+}
+
 bool launched_from_explorer() noexcept
 {
     DWORD owners[4] = {};
@@ -512,6 +525,7 @@ int main(int argc, char** argv)
         return apply_update();
     }
     timeBeginPeriod(1);
+    keep_pace_in_background();
 #endif
 
     static tl::app::AppOptions options;
@@ -530,6 +544,12 @@ int main(int argc, char** argv)
 
 #if TL_PLATFORM_WINDOWS
     apply_wide_title(options, argc);
+    // Quem transmite disputa o processador com o jogo que esta na frente. Com a placa de video
+    // codificando, o emissor gasta pouco e acima do normal nao perde a vez; codificando no
+    // processador, ficaria com o tempo do jogo, entao fica no normal.
+    if (options.mode == tl::app::AppMode::Send && !options.sender.cpu_encoder) {
+        SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
+    }
 #endif
 
     tl::Logger::instance().set_min_level(options.log_level);

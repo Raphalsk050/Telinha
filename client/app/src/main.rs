@@ -53,6 +53,32 @@ fn is_unpacked_engine(path: &Path) -> bool {
     lower(path).starts_with(&lower(&folder))
 }
 
+/// Keeps the voice and the screens on time while the window is minimized or behind a game.
+/// Since Windows 10 2004 each program gets the 15.6 ms timer unless it asks for better, which
+/// made the 10 ms pieces of voice leave in bunches; and Windows 11 ignores that request, and may
+/// move the program to slow cores, once its window is out of sight, unless told not to.
+#[cfg(windows)]
+fn keep_pace_in_background() {
+    use windows::Win32::Media::timeBeginPeriod;
+    use windows::Win32::System::Threading::{
+        GetCurrentProcess, PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+        PROCESS_POWER_THROTTLING_STATE, ProcessPowerThrottling, SetProcessInformation,
+    };
+    let state = PROCESS_POWER_THROTTLING_STATE {
+        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+        StateMask: 0,
+    };
+    // SAFETY: plain Win32 calls; the state outlives the call and its size is the one given.
+    unsafe {
+        let _ = timeBeginPeriod(1);
+        let _ = SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, std::ptr::from_ref(&state).cast(), size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32);
+    }
+}
+
+#[cfg(not(windows))]
+fn keep_pace_in_background() {}
+
 /// Makes sure only one Telinha runs per data folder. A second one would show up to everyone as
 /// the same person twice. When another is already open, its window is brought to the front.
 #[cfg(windows)]
@@ -130,6 +156,7 @@ fn main() -> eframe::Result {
     if !only_instance(&data_dir) {
         return Ok(());
     }
+    keep_pace_in_background();
     // After a self-update the new program is started by the old one and inherits its
     // TELINHA_EXE, which points at the old engine; only a path set by hand elsewhere wins.
     let chosen = std::env::var_os("TELINHA_EXE").map(PathBuf::from).filter(|path| !is_unpacked_engine(path));

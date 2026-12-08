@@ -275,6 +275,7 @@ impl TelinhaApp {
             ("Voz reconstruída", "—".to_owned()),
             ("Voz esticada", "—".to_owned()),
             ("Buffer da voz", "—".to_owned()),
+            ("Retorno da sua voz", "—".to_owned()),
             ("Microfone", if voice.mic && !voice.deaf { "ligado" } else { "mudo" }.to_owned()),
             ("Câmera", "desligada".to_owned()),
         ])
@@ -318,7 +319,8 @@ impl TelinhaApp {
             if call_rows.is_some() {
                 tabs.push(("call".to_owned(), "Chamada".to_owned()));
             }
-            tabs.extend(self.debug.sources.iter().map(|source| (source.key.clone(), source.label.clone())));
+            // The numbers of the call arrive as a source too; its tab is the one above.
+            tabs.extend(self.debug.sources.iter().filter(|source| source.key != "call").map(|source| (source.key.clone(), source.label.clone())));
             if !tabs.is_empty() {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::splat(4.0);
